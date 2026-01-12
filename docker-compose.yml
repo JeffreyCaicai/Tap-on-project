@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    container_name: tapon-postgres
+    environment:
+      POSTGRES_DB: tapon
+      POSTGRES_USER: tapon
+      POSTGRES_PASSWORD: tapon123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tapon"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Golang 后端
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tapon-backend
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://tapon:tapon123@postgres:5432/tapon?sslmode=disable
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Vue.js 前端
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tapon-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
